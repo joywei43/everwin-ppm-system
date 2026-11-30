@@ -23,13 +23,13 @@ export default function CageSeatDialog({ entry, tables, preferTableId, lang, bus
   return (
     <div className="cash-backdrop" role="dialog" aria-modal="true" aria-label="Seat player from the cage">
       <div className="cash-dialog cage-seat-dialog">
-        <div className="cage-seat-kicker">{zh ? '帳房買入 · 請帶客人入座' : 'New player from the cage'}</div>
+        <div className="cage-seat-kicker">{entry.hold_amount ? (zh ? '🗄 暫存籌碼回桌 · 帳房交回籌碼' : '🗄 Back from hold · chips come from the cage') : (zh ? '帳房買入 · 請帶客人入座' : 'New player from the cage')}</div>
         <div className="cage-seat-who">
           <div className="cage-seat-photo">{photo ? <img src={photo} alt="" /> : <span>{(entry.name || '?').slice(0, 2).toUpperCase()}</span>}</div>
           <div>
             <div className="cage-seat-name">{entry.name}</div>
             <div className="cage-seat-sub">#{entry.member_no}{entry.nationality ? ' · ' + entry.nationality : ''}</div>
-            <div className="cage-seat-sub">{zh ? '買入' : 'Buy-in'} <b>{entry.amount.toLocaleString('en-US')}</b> · {time}{entry.created_by ? ' · ' + entry.created_by : ''}</div>
+            <div className="cage-seat-sub">{entry.hold_amount ? (zh ? '暫存' : 'On hold') : (zh ? '買入' : 'Buy-in')} <b>{entry.amount.toLocaleString('en-US')}</b> · {time}{entry.created_by ? ' · ' + entry.created_by : ''}</div>
           </div>
         </div>
         {!running.length ? <p className="cage-seat-err">{zh ? '目前沒有開桌，請先開桌。' : 'No table is running. Start a table first.'}</p> : (<>
@@ -54,7 +54,7 @@ export default function CageSeatDialog({ entry, tables, preferTableId, lang, bus
             {table && seatId != null ? (zh ? `入座 ${table.name} · ${seatId} 號` : `Seat at ${table.name} · Seat ${seatId}`) : (zh ? '請選座位' : 'Pick a seat')}
           </button>
         </div>
-        <div className="cage-seat-foot">{zh ? '按下入座後開始計時。' : 'Seat time starts when you press Seat.'} <button type="button" className="link-btn" onClick={onRemove}>{zh ? '客人沒有要玩（移除）' : 'Not playing (remove)'}</button></div>
+        <div className="cage-seat-foot">{zh ? '按下入座後開始計時。' : 'Seat time starts when you press Seat.'} {entry.hold_amount ? <span>{zh ? '不回桌請到帳房結算暫存。' : 'Going home? Settle the held chips at the cage.'}</span> : <button type="button" className="link-btn" onClick={onRemove}>{zh ? '客人沒有要玩（移除）' : 'Not playing (remove)'}</button>}</div>
       </div>
     </div>
   );
