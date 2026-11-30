@@ -345,7 +345,8 @@ const App: React.FC = () => {
   // Cage buy-ins waiting for a seat: the oldest one pops up; "Later" hides it until it is opened from the list.
   const [later, setLater] = useState<number[]>([]);
   const [seatFor, setSeatFor] = useState<number | null>(null);
-  const seatEntry = cloud.waiting.find((w) => w.id === seatFor) || (seatFor == null ? cloud.waiting.find((w) => !later.includes(w.id)) : undefined);
+  // Players with chips on hold never pop up: they come back when they want; seat them from the list.
+  const seatEntry = cloud.waiting.find((w) => w.id === seatFor) || (seatFor == null ? cloud.waiting.find((w) => !later.includes(w.id) && !w.hold_amount) : undefined);
   const withNames = (tbl: TableState): TableState => ({...tbl,seats:tbl.seats.map(seat=>seat.status === 'idle' ? {...seat,memberId:names[tbl.id+':'+seat.id] ?? seat.memberId}:seat)});
 
   useEffect(() => {
@@ -829,6 +830,21 @@ const App: React.FC = () => {
     setCashOut({ seats: [{ id: leaving.id, memberId: leaving.memberId, buyInAmount: leaving.buyInAmount }], onConfirm: (r) => leaveSeats(tableId, r) });
   };
 
+  // Hold chips: the player stands up for a while; his chips go to the cage hold tray and he waits for a seat (HOLD).
+  const handleHold = async (seatId: number) => {
+    if (!currentTable) return;
+    const s = currentTable.seats.find((x) => x.id === seatId);
+    if (!s || s.status === 'idle') return;
+    const zh = lang === 'zh';
+    const raw = window.prompt(zh ? `${s.memberId} 離桌暫存：籌碼多少？（籌碼交給帳房放暫存盤）` : `${s.memberId} stands up · chips on hold: how much? (chips go to the cage hold tray)`, '');
+    if (raw == null) return;
+    const amount = Math.round(Number(String(raw).replace(/[^0-9.]/g, '')));
+    if (!amount || amount <= 0) { window.alert(zh ? '請輸入籌碼金額。' : 'Enter the chips.'); return; }
+    if (!window.confirm(zh ? `${s.memberId} 暫存 ${amount.toLocaleString('en-US')}，釋出座位並放進等候名單（HOLD）？` : `Hold ${amount.toLocaleString('en-US')} for ${s.memberId}, free the seat and put him on the waiting list (HOLD)?`)) return;
+    const e = await cloud.holdSeat(currentTable.id, seatId, amount);
+    if (e) window.alert(e);
+  };
+
   // Change Seat: the session continues at the new seat (same start time, play time and buy-in), on this table or another open table.
   const handleChangeSeat = (seatId: number) => {
     if (!currentTable) return;
@@ -1104,7 +1120,7 @@ const App: React.FC = () => {
                 <div className="cage-wait-title">{lang === 'zh' ? `等候入座（帳房已買入）· ${cloud.waiting.length}` : `Waiting for a seat (bought in at the cage) · ${cloud.waiting.length}`}</div>
                 {cloud.waiting.map((w) => (
                   <div className="cage-wait-row" key={w.id}>
-                    <span><b>{w.name}</b> #{w.member_no} · {w.amount.toLocaleString('en-US')}</span>
+                    <span><b>{w.name}</b> #{w.member_no} · {w.amount.toLocaleString('en-US')}{w.hold_amount ? <span className="hold-tag">🗄 HOLD</span> : null}</span>
                     <button type="button" className="seat-btn btn-xs-green" onClick={() => { setLater((l) => l.filter((x) => x !== w.id)); setSeatFor(w.id); }}>{lang === 'zh' ? '入座' : 'Seat'}</button>
                   </div>
                 ))}
@@ -1247,6 +1263,9 @@ const App: React.FC = () => {
                       <div className="seat-mini-row">
                         <button type="button" className="seat-mini" onClick={() => handleChangeSeat(seat.id)}>
                           ⇄ {t.btnChangeSeat}
+                        </button>
+                        <button type="button" className="seat-mini hold" title={lang === 'zh' ? '客人暫時離桌：籌碼交帳房暫存，回來時從等候名單入座' : 'Stands up for a while: chips on hold at the cage; seat him again from the waiting list'} onClick={() => handleHold(seat.id)}>
+                          🗄 {lang === 'zh' ? '暫存離桌 Hold' : 'Hold chips'}
                         </button>
                         <button type="button" className="seat-mini" title={lang === 'zh' ? '只用在客人沒到帳房結帳就離開' : 'Only when the player left without cashing out at the cage'} onClick={() => handleLeave(seat.id)}>
                           {lang === 'zh' ? '離桌（未經帳房）' : 'Left (no cage)'}

@@ -82,6 +82,21 @@ export function useCloudTables(initial: () => TableState[]) {
       const msg = (e as Error).message; setMessage(msg); try { receive(await request('/ppm')); } catch {} return msg;
     } finally { locked.current = false; setBusy(false); }
   };
+  // Hold chips: the player stands up, his chips wait at the cage, he waits for a seat (HOLD). The server frees the seat and tells the cage.
+  const holdSeat = async (tableId: number, seatId: number, amount: number): Promise<string | null> => {
+    if (sessionStorage.getItem('ppm-role') === 'senior') return '唯讀帳號 Read only (Senior Dealer)';
+    if (locked.current) return 'Sync in progress. Please retry.';
+    locked.current = true; setBusy(true);
+    try {
+      if (refreshing.current) await refreshing.current;
+      const data = await request('/ppm/hold', 'POST', { table_id: tableId, seat_id: seatId, amount });
+      receive(data); setMessage('Chips on hold · waiting for a seat');
+      request('/ppm/waiting').then((w) => { if (Array.isArray(w.waiting)) setWaiting(w.waiting); }).catch(() => {});
+      return null;
+    } catch (e) {
+      const msg = (e as Error).message; setMessage(msg); try { receive(await request('/ppm')); } catch {} return msg;
+    } finally { locked.current = false; setBusy(false); }
+  };
   const removeWaiting = async (id: number, reason: string) => {
     try { await request('/ppm/waiting/' + id + '/remove', 'POST', { reason }); setWaiting((w) => w.filter((x) => x.id !== id)); } catch (e) { setMessage((e as Error).message); }
   };
@@ -93,7 +108,7 @@ export function useCloudTables(initial: () => TableState[]) {
     catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
   };
   const logout = async () => {try {await request('/logout','POST',{});}finally{sessionStorage.removeItem('ppm-session');sessionStorage.removeItem('ppm-user');sessionStorage.removeItem('ppm-role');setToken('');setReady(false);}};
-  return {tables,setTables,ready,busy,message,notice,login,logout,waiting,seatWaiting,removeWaiting};
+  return {tables,setTables,ready,busy,message,notice,login,logout,waiting,seatWaiting,removeWaiting,holdSeat};
 }
 export function CloudLogin({cloud}:{cloud:ReturnType<typeof useCloudTables>}) {
   const [username,setUsername]=useState('');
@@ -101,7 +116,7 @@ export function CloudLogin({cloud}:{cloud:ReturnType<typeof useCloudTables>}) {
   return <main style={{maxWidth:420,margin:'60px auto',padding:24}}><h1>Everwin PPM</h1><p>Staff sign in</p><form style={{display:'grid',gap:10}} onSubmit={e=>{e.preventDefault();cloud.login(username,password);}}><label>Username <input aria-label="Username" autoComplete="username" autoCapitalize="off" spellCheck={false} maxLength={60} value={username} onChange={e=>setUsername(e.target.value)} required/></label><label>Password <input aria-label="Password" type="password" autoComplete="current-password" maxLength={200} value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={cloud.busy}>Sign in</button></form><p role="alert">{cloud.message}</p></main>;
 }
 
-export interface WaitingSeat { id: number; member_no: string; name: string; amount: number; created_at: number; created_by: string; nationality?: string | null; }
+export interface WaitingSeat { id: number; member_no: string; name: string; amount: number; created_at: number; created_by: string; nationality?: string | null; hold_amount?: number | null; }
 
 export interface MemberHit { member_no: string; name: string; nickname: string; nick_label?: string; nationality?: string; group_name: string | null; status: string; }
 // Member lookup for the seat input. Returns [] on any error so typing never breaks PPM.
