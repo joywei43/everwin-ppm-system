@@ -4,7 +4,7 @@ import CashOutDialog, { CashOutSeat, CashOutResult } from './CashOutDialog';
 import UpdateBanner from './UpdateBanner';
 import LevelDialog, { GAME_TYPES, BLINDS } from './LevelDialog';
 import TableMap from './TableMap';
-import { useCloudTables, CloudLogin, resolveMember, closeCheck, memberPhoto, MemberBrief } from './cloud';
+import { useCloudTables, CloudLogin, resolveMember, closeCheck, memberPhoto, MemberBrief, memberName, memberNameNow, memberNoOfRef, memberLabel } from './cloud';
 import NameCheckDialog from './NameCheckDialog';
 import CageSeatDialog from './CageSeatDialog';
 import { gameOf, nextFor, removeSeated, WaitEntry } from './waitlist';
@@ -685,7 +685,7 @@ const App: React.FC = () => {
     const now = Date.now();
 
     if (existing && existing.id !== seatId) {
-      const ok = window.confirm(t.confirmMove(memberId, existing.id, seatId));
+      const ok = window.confirm(t.confirmMove(memberLabel(memberId), existing.id, seatId));
       if (!ok) return;
 
       updateTable(tbl.id, (prevTbl) => {
@@ -836,11 +836,11 @@ const App: React.FC = () => {
     const s = currentTable.seats.find((x) => x.id === seatId);
     if (!s || s.status === 'idle') return;
     const zh = lang === 'zh';
-    const raw = window.prompt(zh ? `${s.memberId} 離桌暫存：籌碼多少？（籌碼交給帳房放暫存盤）` : `${s.memberId} stands up · chips on hold: how much? (chips go to the cage hold tray)`, '');
+    const raw = window.prompt(zh ? `${memberLabel(s.memberId)} 離桌暫存：籌碼多少？（籌碼交給帳房放暫存盤）` : `${memberLabel(s.memberId)} stands up · chips on hold: how much? (chips go to the cage hold tray)`, '');
     if (raw == null) return;
     const amount = Math.round(Number(String(raw).replace(/[^0-9.]/g, '')));
     if (!amount || amount <= 0) { window.alert(zh ? '請輸入籌碼金額。' : 'Enter the chips.'); return; }
-    if (!window.confirm(zh ? `${s.memberId} 暫存 ${amount.toLocaleString('en-US')}，釋出座位並放進等候名單（HOLD）？` : `Hold ${amount.toLocaleString('en-US')} for ${s.memberId}, free the seat and put him on the waiting list (HOLD)?`)) return;
+    if (!window.confirm(zh ? `${memberLabel(s.memberId)} 暫存 ${amount.toLocaleString('en-US')}，釋出座位並放進等候名單（HOLD）？` : `Hold ${amount.toLocaleString('en-US')} for ${memberLabel(s.memberId)}, free the seat and put him on the waiting list (HOLD)?`)) return;
     const e = await cloud.holdSeat(currentTable.id, seatId, amount);
     if (e) window.alert(e);
   };
@@ -867,8 +867,8 @@ const App: React.FC = () => {
     const sameTable = to.id === from.id;
     if (target.status !== 'idle') {
       // Same table: offer to swap the two players; each keeps their own time and buy-in.
-      if (!sameTable) { window.alert(t.seatTaken(there, target.memberId)); return; }
-      if (!window.confirm(t.confirmSwap(seat.memberId, here, target.memberId, there))) return;
+      if (!sameTable) { window.alert(t.seatTaken(there, memberLabel(target.memberId))); return; }
+      if (!window.confirm(t.confirmSwap(memberLabel(seat.memberId), here, memberLabel(target.memberId), there))) return;
       setNames((prev) => ({ ...prev, [from.id + ':' + seat.id]: '', [from.id + ':' + toSeatId]: '' }));
       setTables((prev) => prev.map((tb) => {
         if (tb.id !== from.id) return tb;
@@ -1228,6 +1228,7 @@ const App: React.FC = () => {
                       {seat.status !== 'idle' && <SeatPhoto memberId={seat.memberId} rest={seat.status === 'rest'} />}
                       <div className={`seat-status-tag ${seat.cashoutAsked ? 'status-asked' : statusClass}`}>{seat.cashoutAsked ? 'Cash Out Request' : statusLabel}</div>
                     </div>
+                    {seat.status !== 'idle' && <SeatWho memberId={seat.memberId} />}
                     <div className="seat-timer">{formatHMS(activeSeconds)}</div>
                     <div className="seat-meta">
                       <div>
@@ -1241,10 +1242,6 @@ const App: React.FC = () => {
                       <div>
                         <div className="meta-label">{t.buyIn}</div>
                         <div className="meta-value">{seat.buyInAmount}</div>
-                      </div>
-                      <div>
-                        <div className="meta-label">{t.memberId}</div>
-                        <div className="meta-value">{seat.memberId || '-'}</div>
                       </div>
                     </div>
                     {seat.status === 'idle' ? (
@@ -1296,4 +1293,13 @@ function SeatPhoto(props: { memberId: string; rest: boolean }) {
   React.useEffect(() => { let live = true; setSrc(null); if (no) memberPhoto(no).then((p) => { if (live) setSrc(p); }); return () => { live = false; }; }, [no]);
   if (!src) return null;
   return <img className={'seat-photo' + (props.rest ? ' rest' : '')} src={src} alt="" />;
+}
+
+// Nickname and member number on an occupied seat card.
+function SeatWho(props: { memberId: string }) {
+  const no = memberNoOfRef(props.memberId);
+  const [name, setName] = React.useState(() => memberNameNow(props.memberId));
+  React.useEffect(() => { let live = true; setName(memberNameNow(props.memberId)); memberName(props.memberId).then((n) => { if (live && n) setName(n); }); return () => { live = false; }; }, [props.memberId]);
+  if (!no) return <div className="seat-who"><span className="seat-who-name">{props.memberId.trim() || '-'}</span></div>;
+  return <div className="seat-who"><span className="seat-who-name">{name || '…'}</span><span className="seat-who-no">{no}</span></div>;
 }

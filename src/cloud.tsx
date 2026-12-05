@@ -190,3 +190,33 @@ export function memberPhoto(no: string): Promise<string | null> {
   }
   return photoCache.get(no)!;
 }
+// "EV-222222" or "SK (222222)" → "EV-222222"; '' when no member number is in it.
+export function memberNoOfRef(ref: string): string {
+  const m = /\((?:EV-?)?(\d{6})\)\s*$/i.exec(ref || '') || /^(?:EV-?)?(\d{6})$/i.exec((ref || '').trim());
+  return m ? 'EV-' + m[1] : '';
+}
+// Nicknames for seat cards and dialogs (cached; '' when unknown or offline).
+const nameCache = new Map<string, string>();
+const namePending = new Map<string, Promise<string>>();
+export function memberNameNow(ref: string): string {
+  const typed = /^(.*?)\s*\((?:EV-?)?\d{6}\)\s*$/i.exec(ref || '');
+  if (typed && typed[1].trim()) return typed[1].trim();
+  return nameCache.get(memberNoOfRef(ref)) || '';
+}
+export function memberName(ref: string): Promise<string> {
+  const now = memberNameNow(ref), no = memberNoOfRef(ref);
+  if (now || !no) return Promise.resolve(now);
+  if (!namePending.has(no)) {
+    namePending.set(no, resolveMember(no).then((r) => {
+      const n = (r?.member?.nickname || r?.member?.name || '').trim();
+      if (n) nameCache.set(no, n); else namePending.delete(no);
+      return n;
+    }).catch(() => { namePending.delete(no); return ''; }));
+  }
+  return namePending.get(no)!;
+}
+// "SK · EV-222222" for prompts and confirm boxes.
+export function memberLabel(ref: string): string {
+  const no = memberNoOfRef(ref), n = memberNameNow(ref);
+  return no ? (n ? `${n} · ${no}` : no) : (ref || '').trim();
+}
