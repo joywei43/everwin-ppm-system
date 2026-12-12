@@ -219,6 +219,7 @@ const zhTexts = {
   btnBatchSeat: '批次上桌',
   btnBatchLeave: '批次下桌',
   tableHasPlayers: '仍有玩家在遊戲中。請先讓他們休息或按 Cash Out Request。',
+  resetHasPlayers: '還有玩家坐在本桌，不能 Reset。請先在帳房 Cash-out（或按下桌）讓他們離開：',
   tableNotRunning: '請先運行開桌，再為玩家上桌。',
   needMemberId: '請先輸入名稱或會員號碼再上桌。',
   duplicateMember: '同一位會員已在本桌其他位置上桌，請先處理座位移動。',
@@ -294,6 +295,7 @@ const enTexts = {
   btnBatchSeat: 'Batch Seat',
   btnBatchLeave: 'Batch Leave',
   tableHasPlayers: 'Some players are still playing. Put them on Rest or press Cash Out Request first.',
+  resetHasPlayers: 'Players are still seated at this table, so it cannot be reset. Cash them out at the cage (or Leave) first:',
   tableNotRunning: 'Please start the table clock before seating players.',
   needMemberId: 'Please enter a name or member ID before seating.',
   duplicateMember: 'This member is already seated at another position. Please handle seat move first.',
@@ -543,6 +545,13 @@ const App: React.FC = () => {
 
   const handleResetTable = () => {
     if (!currentTable) return;
+    // Reset clears every seat. Anyone still sitting (in play, on a break or waiting for cash-out) must leave first,
+    // or their game is lost (no session row, no cash-out link).
+    const still = currentTable.seats.filter((s) => s.status !== 'idle' && s.memberId.trim());
+    if (still.length) {
+      window.alert([t.resetHasPlayers, '', ...still.map((s) => `· ${t.seat} ${s.id}: ${memberLabel(s.memberId)}`)].join('\n'));
+      return;
+    }
     if (!window.confirm(t.confirmReset)) return;
     const now = Date.now();
     if (currentTable.sessions.length > 0) {

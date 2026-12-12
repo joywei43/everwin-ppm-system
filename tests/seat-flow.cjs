@@ -57,6 +57,9 @@ await act(async()=>{button('取消 Cash Out Request').props.onClick();await flus
 // Change level: a dialog confirms the new game and blinds.
 {await act(async()=>button('換級別').props.onClick());const lf=()=>app.root.findAllByType('form').find(f=>f.props.className==='cash-dialog level-dialog');assert.ok(lf());
 await act(async()=>lf().findAllByType('select')[0].props.onChange({target:{value:'PLO'}}));await act(async()=>{lf().props.onSubmit({preventDefault(){}});await flush()});assert.ok(!lf());assert.equal(tables[0].gameType,'PLO');}
+// Reset is refused while anyone is still sitting (the seat would be wiped without a session).
+{let msg='';const al=window.alert;window.alert=m=>{msg=m};await act(async()=>{button('Reset 本桌（匯出後清除）').props.onClick();await flush()});window.alert=al;
+assert.ok(msg.includes('EV-000001')||msg.includes('Alice'),'lists who is still seated');assert.equal(tables[0].seats[0].status,'seated','nobody cleared');}
 // Left without the cage: still asks for the cash-out, so the session is complete.
 const cashForm=()=>app.root.findAllByType('form').find(f=>f.props.className==='cash-dialog');
 await act(async()=>button('離桌（未經帳房）').props.onClick());assert.ok(cashForm(),'opens the cash-out dialog');
@@ -66,4 +69,7 @@ const cashInput=()=>app.root.findAllByType('input').find(i=>i.props.className===
 await act(async()=>cashInput().props.onChange({target:{value:'4,000'}}));
 await act(async()=>{cashForm().props.onSubmit({preventDefault(){}});await flush()});
 assert.equal(tables[0].seats[0].status,'idle');assert.equal(tables[0].sessions[0].buyInAmount,2500);assert.equal(tables[0].sessions[0].cashOutAmount,4000);
-app.unmount();console.log('PASS: cage pop-up seating, later + reopen, no seat/leave/+chips, rest/back, change seat, cash out request (clock stops), change level, leave without cage');})().catch(e=>{console.error(e);process.exit(1)});
+// Everyone gone: Reset works.
+global.document={createElement:()=>({click(){}}),body:{appendChild(){},removeChild(){}}};
+await act(async()=>{button('Reset 本桌（匯出後清除）').props.onClick();await flush()});assert.equal(tables[0].sessions.length,0,'reset after everyone left');
+app.unmount();console.log('PASS: reset blocked while seated, cage pop-up seating, later + reopen, no seat/leave/+chips, rest/back, change seat, cash out request (clock stops), change level, leave without cage');})().catch(e=>{console.error(e);process.exit(1)});
