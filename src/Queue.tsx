@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import MemberInput from './MemberInput';
+import { GAME_TYPES } from './LevelDialog';
 import { resolveMember } from './cloud';
 import { loadWait, saveWait, samePlayer, WaitRoom } from './waitlist';
 
@@ -31,7 +32,7 @@ export default function Queue({ seated = [] }: { seated?: string[] }) {
   const s = room.state, waiting = s.queue.filter((p) => p.game === game).sort((a, b) => a.num - b.num), called = s.calls[game];
   return <section style={{ padding: 24, background: '#fff', color: '#123', marginTop: 20 }}><h2>Waiting list & calls</h2>
     <fieldset disabled={busy} style={{ border: 0 }}>
-      <select aria-label="Queue game" value={game} onChange={(e) => setGame(e.target.value)}>{Object.keys(s.counters).map((g) => <option key={g}>{g}</option>)}</select>
+      <select aria-label="Queue game" value={game} onChange={(e) => setGame(e.target.value)}>{Object.keys(s.counters).filter((g) => GAME_TYPES.some((t) => g.endsWith(' ' + t)) || g === game || s.queue.some((p) => p.game === g) || s.calls[g]).map((g) => <option key={g}>{g}</option>)}</select>
       <form onSubmit={(e) => { e.preventDefault(); add(); }} style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginTop: 6 }}>
         <div style={{ width: 260 }}><MemberInput value={name} disabled={busy} placeholder="Member name or number" onChange={(e) => setName(e.target.value)} /></div>
         <button disabled={!name.trim()}>Add to queue</button>
