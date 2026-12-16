@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export const GAME_TYPES = ['NLH', 'PLO', 'Others'];
+export const GAME_TYPES = ['NLH', 'PLO', 'Badugi'];
 export const BLINDS = ['25 / 50', '50 / 50', '50 / 100', '100 / 100', '100 / 200'];
 
 const TEXT = {
