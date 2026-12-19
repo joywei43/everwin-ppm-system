@@ -47,6 +47,20 @@ export async function removeSeated(seated: SeatedPlayer[]): Promise<void> {
   }, room);
 }
 
+// Place in line per table, shown as "T2 - #1" (no running ticket numbers). Each table has its own line: players
+// waiting for that table plus players waiting for any table, in the order they joined. A player waiting for any table
+// gets a place in every open table of the game ("T1 - #2 · T2 - #1").
+export function placesFor(queue: WaitEntry[], game: string, open: string[]): Map<number, { table: string; place: number }[]> {
+  const mine = queue.filter((p) => p.game === game).sort((a, b) => a.num - b.num), out = new Map<number, { table: string; place: number }[]>();
+  const lines = [...new Set([...open, ...mine.map((p) => p.table).filter((t): t is string => !!t)])].sort();
+  for (const t of lines) {
+    let n = 0;
+    for (const p of mine) if (p.table === t || (!p.table && open.includes(t))) out.set(p.num, [...(out.get(p.num) || []), { table: t, place: ++n }]);
+  }
+  return out;
+}
+export const placeLabel = (places?: { table: string; place: number }[]) => (places && places.length ? places.map((x) => `${x.table} - #${x.place}`).join(' · ') : 'any table');
+
 // Who to tell when a seat opens at this table: the player being called, else the first in line who waits for
 // this table or any table of the game (players waiting for another table are skipped).
 const forTable = (p: WaitEntry, table?: string) => !table || !p.table || p.table === table;
