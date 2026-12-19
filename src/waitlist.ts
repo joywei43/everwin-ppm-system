@@ -1,10 +1,14 @@
 // Waiting list kept by the waiting-list worker: one queue per game ("50 / 100 NLH"), plus the player each game is calling now.
 export const WAIT_API = 'https://everest-waiting-api.drumsjw47.workers.dev';
 // onWay: reserved and on the way (not in the room yet), shown as "RESERVED ON THE WAY" in the lineup post.
-export interface WaitEntry { num: number; name: string; game: string; member_no?: string; onWay?: boolean }
+// table: the table the player waits for ("T2"); empty = any table of this game. A player seated at another table
+// may wait for this one (table change, e.g. from the short table to the main table).
+export interface WaitEntry { num: number; name: string; game: string; member_no?: string; onWay?: boolean; table?: string }
+export interface SeatedPlayer { name: string; table: string }
 export interface WaitState { queue: WaitEntry[]; calls: Record<string, WaitEntry>; counters: Record<string, number> }
 export interface WaitRoom { version: number; state: WaitState }
 
+export const tableName = (t: { id: number; name?: string }) => t.name || 'T' + t.id;
 export const gameOf = (t: { blinds: string; gameType: string }) => `${String(t.blinds || '').trim()} ${String(t.gameType || '').trim()}`;
 // The member number in "Nickname (000065)", or null.
 export const memberNoOf = (name: string) => { const m = /\((?:EV-)?(\d{6})\)\s*$/i.exec(String(name || '')); return m ? m[1] : null; };
@@ -30,21 +34,25 @@ export async function saveWait(change: (s: WaitState) => boolean | void, room?: 
   return loadWait();
 }
 
-// A player sat down: take them off every waiting list and clear the call if they were being called.
-export async function removeSeated(names: string[]): Promise<void> {
-  if (!names.length) return;
+// A player sat down: take them off the waiting lists and clear their call, unless they wait for a different
+// table than the one they sit at (table change).
+export const offList = (p: WaitEntry, seated: SeatedPlayer[]) => seated.some((x) => samePlayer(x.name, p.name) && (!p.table || p.table === x.table));
+export async function removeSeated(seated: SeatedPlayer[]): Promise<void> {
+  if (!seated.length) return;
   const room = await loadWait();
-  const hit = (n: string) => names.some((x) => samePlayer(x, n));
-  if (!room.state.queue.some((p) => hit(p.name)) && !Object.values(room.state.calls || {}).some((c) => c && hit(c.name))) return;
+  if (!room.state.queue.some((p) => offList(p, seated)) && !Object.values(room.state.calls || {}).some((c) => c && offList(c, seated))) return;
   await saveWait((s) => {
-    s.queue = s.queue.filter((p) => !hit(p.name));
-    for (const [g, c] of Object.entries(s.calls || {})) if (c && hit(c.name)) delete s.calls[g];
+    s.queue = s.queue.filter((p) => !offList(p, seated));
+    for (const [g, c] of Object.entries(s.calls || {})) if (c && offList(c, seated)) delete s.calls[g];
   }, room);
 }
 
-// Who to tell when a seat opens for this game: the player being called, else the first in line.
-export async function nextFor(game: string): Promise<WaitEntry | null> {
+// Who to tell when a seat opens at this table: the player being called, else the first in line who waits for
+// this table or any table of the game (players waiting for another table are skipped).
+const forTable = (p: WaitEntry, table?: string) => !table || !p.table || p.table === table;
+export async function nextFor(game: string, table?: string): Promise<WaitEntry | null> {
   const s = (await loadWait()).state;
-  if (s.calls?.[game]) return s.calls[game];
-  return s.queue.filter((p) => p.game === game).sort((a, b) => a.num - b.num)[0] || null;
+  const c = s.calls?.[game];
+  if (c && forTable(c, table)) return c;
+  return s.queue.filter((p) => p.game === game && forTable(p, table)).sort((a, b) => a.num - b.num)[0] || null;
 }
