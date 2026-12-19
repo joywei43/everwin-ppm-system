@@ -97,6 +97,20 @@ export function useCloudTables(initial: () => TableState[]) {
       const msg = (e as Error).message; setMessage(msg); try { receive(await request('/ppm')); } catch {} return msg;
     } finally { locked.current = false; setBusy(false); }
   };
+  // Undo a Leave / Busted pressed by mistake (within 30 min, before the cage pays). seatId: another free seat when his own is taken.
+  const undoLeave = async (tableId: number, memberId: string, endTime: string, seatId?: number): Promise<{ error: string; code?: string } | null> => {
+    if (sessionStorage.getItem('ppm-role') === 'senior') return { error: '唯讀帳號 Read only (Senior Dealer)' };
+    if (locked.current) return { error: 'Sync in progress. Please retry.' };
+    locked.current = true; setBusy(true);
+    try {
+      if (refreshing.current) await refreshing.current;
+      const res = await fetch(API + '/ppm/undo-leave', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ table_id: tableId, member_id: memberId, end_time: endTime, ...(seatId ? { seat_id: seatId } : {}) }) });
+      const data = await res.json();
+      if (!res.ok) { try { receive(await request('/ppm')); } catch {} return { error: data.error || 'Connection failed', code: data.code }; }
+      receive(data); setMessage(`Undone · ${memberId} back at ${data.table} #${data.seat}`); return null;
+    } catch (e) { return { error: (e as Error).message }; }
+    finally { locked.current = false; setBusy(false); }
+  };
   const removeWaiting = async (id: number, reason: string) => {
     try { await request('/ppm/waiting/' + id + '/remove', 'POST', { reason }); setWaiting((w) => w.filter((x) => x.id !== id)); } catch (e) { setMessage((e as Error).message); }
   };
@@ -108,7 +122,7 @@ export function useCloudTables(initial: () => TableState[]) {
     catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
   };
   const logout = async () => {try {await request('/logout','POST',{});}finally{sessionStorage.removeItem('ppm-session');sessionStorage.removeItem('ppm-user');sessionStorage.removeItem('ppm-role');setToken('');setReady(false);}};
-  return {tables,setTables,ready,busy,message,notice,login,logout,waiting,seatWaiting,removeWaiting,holdSeat};
+  return {tables,setTables,ready,busy,message,notice,login,logout,waiting,seatWaiting,removeWaiting,holdSeat,undoLeave};
 }
 export function CloudLogin({cloud}:{cloud:ReturnType<typeof useCloudTables>}) {
   const [username,setUsername]=useState('');
