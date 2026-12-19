@@ -1,6 +1,7 @@
 // Waiting list kept by the waiting-list worker: one queue per game ("50 / 100 NLH"), plus the player each game is calling now.
 export const WAIT_API = 'https://everest-waiting-api.drumsjw47.workers.dev';
-export interface WaitEntry { num: number; name: string; game: string; member_no?: string }
+// onWay: reserved and on the way (not in the room yet), shown as "RESERVED ON THE WAY" in the lineup post.
+export interface WaitEntry { num: number; name: string; game: string; member_no?: string; onWay?: boolean }
 export interface WaitState { queue: WaitEntry[]; calls: Record<string, WaitEntry>; counters: Record<string, number> }
 export interface WaitRoom { version: number; state: WaitState }
 
