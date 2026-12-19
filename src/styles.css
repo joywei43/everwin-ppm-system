@@ -705,3 +705,9 @@ html {
 .seat-who { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-top: 2px; }
 .seat-who-name { font-size: 17px; font-weight: 800; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .seat-who-no { font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; flex: none; }
+
+/* Recent leaves: undo a Leave / Busted pressed by mistake */
+.undo-leave { margin: 8px 0; padding: 8px 10px; border: 1px solid #d9a400; border-radius: 10px; background: rgba(217,164,0,0.08); }
+.undo-leave-title { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.undo-leave-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; }
+.undo-busted { color: #c0392b; font-weight: 700; }

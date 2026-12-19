@@ -839,6 +839,29 @@ const App: React.FC = () => {
     setCashOut({ seats: [{ id: leaving.id, memberId: leaving.memberId, buyInAmount: leaving.buyInAmount }], onConfirm: (r) => leaveSeats(tableId, r) });
   };
 
+  // Undo a Leave / Busted pressed by mistake: within 30 minutes, before the cage pays him out.
+  const UNDO_MS = 30 * 60e3;
+  const ppmMs = (txt: string) => { const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(txt || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : NaN; };
+  const recentLeaves = (tbl: TableState | undefined) => (tbl?.sessions || [])
+    .filter((r) => r && (r as any).closedBy !== 'cage' && nowMs - ppmMs(r.endTime) <= UNDO_MS && nowMs - ppmMs(r.endTime) >= -60e3)
+    .slice().reverse();
+  const handleUndoLeave = async (r: SessionRow) => {
+    if (!currentTable) return;
+    const zh = lang === 'zh', who = memberLabel(r.memberId), how = r.busted ? 'Busted' : (zh ? '下桌' : 'Leave');
+    if (!window.confirm(zh ? `復原 ${who} 的${how}？\n\n他會回到 ${currentTable.name} #${r.seatId}，原本的開始時間和買碼保留，下桌後這段時間照算在打。` : `Undo ${how} for ${who}?\n\nHe goes back to ${currentTable.name} #${r.seatId} with the same start time and buy-in; the time since leaving counts as play.`)) return;
+    let e = await cloud.undoLeave(currentTable.id, r.memberId, r.endTime);
+    if (e && e.code === 'seat_taken') {
+      const free = currentTable.seats.filter((s) => s.status === 'idle').map((s) => s.id);
+      if (!free.length) { window.alert(zh ? '這桌沒有空位。' : 'No free seat at this table.'); return; }
+      const raw = window.prompt(zh ? `#${r.seatId} 已有人坐。要讓 ${who} 坐哪個空位？（${free.join(', ')}）` : `#${r.seatId} is taken. Which free seat for ${who}? (${free.join(', ')})`, String(free[0]));
+      if (raw == null) return;
+      const n = Number(raw.trim());
+      if (!free.includes(n)) { window.alert(zh ? '請輸入空位號碼。' : 'Enter a free seat number.'); return; }
+      e = await cloud.undoLeave(currentTable.id, r.memberId, r.endTime, n);
+    }
+    if (e) window.alert(e.error);
+  };
+
   // Hold chips: the player stands up for a while; his chips go to the cage hold tray and he waits for a seat (HOLD).
   const handleHold = async (seatId: number) => {
     if (!currentTable) return;
@@ -1131,6 +1154,18 @@ const App: React.FC = () => {
                   <div className="cage-wait-row" key={w.id}>
                     <span><b>{w.name}</b> #{w.member_no} · {w.amount.toLocaleString('en-US')}{w.hold_amount ? <span className="hold-tag">🗄 HOLD</span> : null}</span>
                     <button type="button" className="seat-btn btn-xs-green" onClick={() => { setLater((l) => l.filter((x) => x !== w.id)); setSeatFor(w.id); }}>{lang === 'zh' ? '入座' : 'Seat'}</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {recentLeaves(currentTable).length > 0 && (
+              <div className="undo-leave">
+                <div className="undo-leave-title">{lang === 'zh' ? '最近下桌（30 分鐘內可復原）' : 'Recent leaves (undo within 30 min)'}</div>
+                {recentLeaves(currentTable).map((r) => (
+                  <div className="undo-leave-row" key={r.memberId + r.endTime}>
+                    <span><b>{memberLabel(r.memberId)}</b> #{r.seatId} · {r.endTime.slice(11, 16)} · {r.busted ? <span className="undo-busted">Busted</span> : (r.cashOutAmount != null ? (lang === 'zh' ? '結碼 ' : 'cash-out ') + r.cashOutAmount.toLocaleString('en-US') : (lang === 'zh' ? '下桌' : 'left'))}</span>
+                    <button type="button" className="seat-btn btn-xs-yellow" onClick={() => handleUndoLeave(r)}>{lang === 'zh' ? '復原' : 'Undo'}</button>
                   </div>
                 ))}
               </div>
