@@ -7,7 +7,7 @@ import TableMap from './TableMap';
 import { useCloudTables, CloudLogin, resolveMember, closeCheck, memberPhoto, MemberBrief, memberName, memberNameNow, memberNoOfRef, memberLabel } from './cloud';
 import NameCheckDialog from './NameCheckDialog';
 import CageSeatDialog from './CageSeatDialog';
-import { gameOf, nextFor, removeSeated, WaitEntry } from './waitlist';
+import { gameOf, nextFor, placeLabel, removeSeated, WaitEntry } from './waitlist';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 type SeatStatus = 'idle' | 'seated' | 'rest';
@@ -1076,7 +1076,7 @@ const App: React.FC = () => {
             <h3 style={{ marginTop: 0 }}>{lang === 'zh' ? '有空位了' : 'A seat is open'} · {waitNotice.table} {waitNotice.game}</h3>
             {waitNotice.next ? (<>
               <p>{lang === 'zh' ? '請通知下一位等候會員：' : 'Please call the next waiting member:'}</p>
-              <p style={{ fontSize: '1.5em', fontWeight: 700, margin: '8px 0 16px' }}>#{waitNotice.next.num} {waitNotice.next.name}</p>
+              <p style={{ fontSize: '1.5em', fontWeight: 700, margin: '8px 0 16px' }}>{placeLabel(waitNotice.next.game, 1)} {waitNotice.next.name}</p>
             </>) : <p>{lang === 'zh' ? '這個級別目前沒有人在等候。' : 'No one is waiting for this game.'}</p>}
             <div className="cash-actions"><button type="button" className="seat-btn" autoFocus onClick={() => setWaitNotice(null)}>{lang === 'zh' ? '確認' : 'OK'}</button></div>
           </div>

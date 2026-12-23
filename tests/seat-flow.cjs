@@ -17,6 +17,14 @@ global.fetch=async(url,opts={})=>{
  if(opts.method==='PUT'){writes++;const b=JSON.parse(opts.body);assert.equal(b.version,version);tables=b.tables;return ok({version:++version,tables})}
  if(delay)await new Promise(r=>resolveRead=r);return ok({version,tables})};
 const App=require('/tmp/ppm-app-test.cjs').default;
+// Waiting list: places per game (50/100 -1, -2, -3) close up by themselves; EV-000020 on a seat is JJ (000020) on the list.
+require('esbuild').buildSync({entryPoints:['src/waitlist.ts'],bundle:true,platform:'node',format:'cjs',outfile:'/tmp/ppm-wait-test.cjs'});
+{const {samePlayer,placeLabel,placeOf}=require('/tmp/ppm-wait-test.cjs');const g='50 / 100 NLH',e=(num,name,game=g)=>({num,name,game});
+assert.ok(samePlayer('EV-000020','JJ (000020)'));assert.ok(!samePlayer('EV-000021','JJ (000020)'));
+const s={queue:[e(179,'ED (000157)'),e(180,'JJ (000020)'),e(181,'IAN (000050)'),e(4,'P (000001)','50 / 100 PLO')],calls:{},counters:{}};const list=()=>s.queue.map(p=>placeLabel(p.game,placeOf(s,p)));
+assert.deepEqual(list(),['50/100 -1','50/100 -2','50/100 -3','50/100 PLO -1']);
+s.calls[g]=s.queue.shift();assert.equal(placeOf(s,s.calls[g]),1);assert.deepEqual(list(),['50/100 -2','50/100 -3','50/100 PLO -1'],'called player keeps -1 until seated');
+delete s.calls[g];assert.deepEqual(list(),['50/100 -1','50/100 -2','50/100 PLO -1'],'seated: everyone moves up');}
 const flush=()=>new Promise(r=>setImmediate(r));
 (async()=>{let app;await act(async()=>{app=create(React.createElement(App));await flush()});
 const buttons=()=>app.root.findAllByType('button');const text=b=>[].concat(b.props.children).join('');const button=t=>buttons().find(b=>text(b)===t);
