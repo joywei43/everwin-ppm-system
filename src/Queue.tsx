@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import MemberInput from './MemberInput';
 import { GAME_TYPES } from './LevelDialog';
 import { resolveMember } from './cloud';
-import { loadWait, saveWait, samePlayer, WaitRoom } from './waitlist';
+import { loadWait, saveWait, samePlayer, placeLabel, placeOf, WaitRoom } from './waitlist';
 
 // Waiting list for the floor: only existing members can be added (picked from the member list),
 // and a player who is already waiting or seated cannot be added twice.
@@ -24,7 +24,7 @@ export default function Queue({ seated = [] }: { seated?: string[] }) {
     if (seated.some((x) => samePlayer(x, label))) { setMessage(`${label} is already seated at a table.`); return; }
     const s = room!.state;
     const dup = s.queue.find((p) => samePlayer(p.name, label)) || Object.values(s.calls || {}).find((c) => c && samePlayer(c.name, label));
-    if (dup) { setMessage(`${label} is already waiting (#${dup.num} ${dup.game}).`); return; }
+    if (dup) { setMessage(`${label} is already waiting (${placeLabel(dup.game, placeOf(s, dup))}).`); return; }
     await save((st) => { if (st.queue.some((p) => samePlayer(p.name, label))) return false; st.queue.push({ num: st.counters[game]++, name: label, member_no: no, game, ...(onWay ? { onWay: true } : {}) }); }, `${label} added to ${game}${onWay ? ' (on the way)' : ''}`);
     setName(''); setOnWay(false);
   };
@@ -38,11 +38,11 @@ export default function Queue({ seated = [] }: { seated?: string[] }) {
         <select aria-label="Where is the player" value={onWay ? 'way' : 'house'} onChange={(e) => setOnWay(e.target.value === 'way')}><option value="house">Waiting in house</option><option value="way">On the way</option></select>
         <button disabled={!name.trim()}>Add to queue</button>
       </form>
-      <p>Current call: {called ? '#' + called.num + ' ' + called.name : '—'}</p>
+      <p>Current call: {called ? placeLabel(game, 1) + ' ' + called.name : '—'}</p>
       <button disabled={!!called || !waiting.length} onClick={() => save((st) => { st.calls[game] = waiting[0]; st.queue = st.queue.filter((p) => !(p.game === game && p.num === waiting[0].num)); })}>Call next</button>
       <button disabled={!called} onClick={() => save((st) => { delete st.calls[game]; })}>Clear call / no-show</button>
       <p>Seat the called player in the PPM seat panel: they come off the waiting list by themselves.</p>
-      <ol>{waiting.map((p) => <li key={p.num}>#{p.num} {p.name} <b style={{ color: p.onWay ? '#b45309' : '#047857' }}>{p.onWay ? 'On the way' : 'In house'}</b> <button title={p.onWay ? 'The player has arrived' : 'The player is not here yet'} onClick={() => save((st) => { const x = st.queue.find((q) => q.game === game && q.num === p.num); if (!x) return false; if (x.onWay) delete x.onWay; else x.onWay = true; }, p.onWay ? `${p.name}: waiting in house` : `${p.name}: on the way`)}>{p.onWay ? 'Arrived' : 'On the way'}</button> <button onClick={() => { if (window.confirm(`Remove #${p.num} ${p.name} from the waiting list?`)) save((st) => { st.queue = st.queue.filter((x) => !(x.game === game && x.num === p.num)); }); }}>Remove</button></li>)}</ol>
+      <ul style={{ listStyle: 'none', paddingLeft: 0 }}>{waiting.map((p) => <li key={p.num}><b>{placeLabel(game, placeOf(s, p))}</b> {p.name} <b style={{ color: p.onWay ? '#b45309' : '#047857' }}>{p.onWay ? 'On the way' : 'In house'}</b> <button title={p.onWay ? 'The player has arrived' : 'The player is not here yet'} onClick={() => save((st) => { const x = st.queue.find((q) => q.game === game && q.num === p.num); if (!x) return false; if (x.onWay) delete x.onWay; else x.onWay = true; }, p.onWay ? `${p.name}: waiting in house` : `${p.name}: on the way`)}>{p.onWay ? 'Arrived' : 'On the way'}</button> <button onClick={() => { if (window.confirm(`Remove ${placeLabel(game, placeOf(s, p))} ${p.name} from the waiting list?`)) save((st) => { st.queue = st.queue.filter((x) => !(x.game === game && x.num === p.num)); }); }}>Remove</button></li>)}</ul>
       <p role="status">{message}</p>
     </fieldset></section>;
 }

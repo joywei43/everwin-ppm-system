@@ -6,8 +6,12 @@ export interface WaitState { queue: WaitEntry[]; calls: Record<string, WaitEntry
 export interface WaitRoom { version: number; state: WaitState }
 
 export const gameOf = (t: { blinds: string; gameType: string }) => `${String(t.blinds || '').trim()} ${String(t.gameType || '').trim()}`;
-// The member number in "Nickname (000065)", or null.
-export const memberNoOf = (name: string) => { const m = /\((?:EV-)?(\d{6})\)\s*$/i.exec(String(name || '')); return m ? m[1] : null; };
+// The member number in "Nickname (000065)" or in a bare "EV-000065" (seats filled from the cage), or null.
+export const memberNoOf = (name: string) => { const s = String(name || ''), m = /\((?:EV-)?(\d{6})\)\s*$/i.exec(s) || /^\s*(?:EV-)?(\d{6})\s*$/i.exec(s); return m ? m[1] : null; };
+// Place in line for one game, shown as "50/100 -1" (PLO / Badugi keep the game name). num stays the hidden, unique id of an entry.
+export const placeLabel = (game: string, place: number) => `${game.replace(/ NLH$/, '').replace(' / ', '/')} -${place}`;
+// A called player keeps place 1 until he sits down; everyone behind moves up by themselves.
+export const placeOf = (s: WaitState, p: WaitEntry) => { const c = s.calls?.[p.game]; return c && c.num === p.num ? 1 : (c ? 1 : 0) + s.queue.filter((q) => q.game === p.game && q.num < p.num).length + 1; };
 // Same player: same member number, or the same name when there is no number.
 export const samePlayer = (a: string, b: string) => { const x = memberNoOf(a), y = memberNoOf(b); return x && y ? x === y : a.trim().toLowerCase() === b.trim().toLowerCase(); };
 
