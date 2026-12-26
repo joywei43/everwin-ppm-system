@@ -7,7 +7,7 @@ import TableMap from './TableMap';
 import { useCloudTables, CloudLogin, resolveMember, closeCheck, memberPhoto, MemberBrief, memberName, memberNameNow, memberNoOfRef, memberLabel } from './cloud';
 import NameCheckDialog from './NameCheckDialog';
 import CageSeatDialog from './CageSeatDialog';
-import { gameOf, nextFor, removeSeated, WaitEntry } from './waitlist';
+import { gameOf, nextFor, removeSeated, tableName, WaitEntry } from './waitlist';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 type SeatStatus = 'idle' | 'seated' | 'rest';
@@ -340,9 +340,9 @@ const App: React.FC = () => {
   const [levelOpen, setLevelOpen] = useState(false);
   // Waiting list: a seat opened → tell the floor whom to call; a player sat down → take them off the waiting list.
   const [waitNotice, setWaitNotice] = useState<null | { table: string; game: string; next: WaitEntry | null }>(null);
-  const seatedNames = useMemo(() => tables.flatMap((tb) => tb.seats.filter((s) => s.status !== 'idle' && s.memberId.trim()).map((s) => s.memberId.trim())), [tables]);
-  const seatedKey = seatedNames.slice().sort().join('|');
-  useEffect(() => { if (seatedNames.length && sessionStorage.getItem('ppm-session')) removeSeated(seatedNames).catch(() => {}); }, [seatedKey]);
+  const seatedPlayers = useMemo(() => tables.flatMap((tb) => tb.seats.filter((s) => s.status !== 'idle' && s.memberId.trim()).map((s) => ({ name: s.memberId.trim(), table: tableName(tb) }))), [tables]);
+  const seatedKey = seatedPlayers.map((p) => p.name + '@' + p.table).sort().join('|');
+  useEffect(() => { if (seatedPlayers.length && sessionStorage.getItem('ppm-session')) removeSeated(seatedPlayers).catch(() => {}); }, [seatedKey]);
   const [cashOut, setCashOut] = useState<null | { seats: CashOutSeat[]; onConfirm: (r: Record<number, CashOutResult>) => void }>(null);
   // Cage buy-ins waiting for a seat: the oldest one pops up; "Later" hides it until it is opened from the list.
   const [later, setLater] = useState<number[]>([]);
@@ -827,7 +827,7 @@ const App: React.FC = () => {
     const tb = tables.find((x) => x.id === tableId);
     if (tb && tb.isRunning) {
       const game = gameOf(tb), table = tb.name || 'T' + tb.id;
-      nextFor(game).then((next) => setWaitNotice({ table, game, next })).catch(() => {});
+      nextFor(game, table).then((next) => setWaitNotice({ table, game, next })).catch(() => {});
     }
   };
 
@@ -1076,7 +1076,7 @@ const App: React.FC = () => {
             <h3 style={{ marginTop: 0 }}>{lang === 'zh' ? '有空位了' : 'A seat is open'} · {waitNotice.table} {waitNotice.game}</h3>
             {waitNotice.next ? (<>
               <p>{lang === 'zh' ? '請通知下一位等候會員：' : 'Please call the next waiting member:'}</p>
-              <p style={{ fontSize: '1.5em', fontWeight: 700, margin: '8px 0 16px' }}>#{waitNotice.next.num} {waitNotice.next.name}</p>
+              <p style={{ fontSize: '1.5em', fontWeight: 700, margin: '8px 0 16px' }}>{waitNotice.table} - #1 · {waitNotice.next.name}</p>
             </>) : <p>{lang === 'zh' ? '這個級別目前沒有人在等候。' : 'No one is waiting for this game.'}</p>}
             <div className="cash-actions"><button type="button" className="seat-btn" autoFocus onClick={() => setWaitNotice(null)}>{lang === 'zh' ? '確認' : 'OK'}</button></div>
           </div>
@@ -1320,7 +1320,7 @@ const App: React.FC = () => {
             <div className="seat-open-text" style={{ marginTop: 10 }}>{lang === 'zh' ? '買入、加碼、結出都在帳房處理；帳房結出時自動離桌。' : 'Buy-in, add-on and cash-out are done at the cage; a cage cash-out frees the seat.'}</div>
           </section>
         </main>
-        <Queue seated={seatedNames} />
+        <Queue seated={seatedPlayers} tables={tables.filter((tb) => tb.isRunning).map((tb) => ({ name: tableName(tb), game: gameOf(tb) }))} />
       </div>
       </fieldset>
     </div>
