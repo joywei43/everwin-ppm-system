@@ -111,8 +111,11 @@ export function useCloudTables(initial: () => TableState[]) {
     } catch (e) { return { error: (e as Error).message }; }
     finally { locked.current = false; setBusy(false); }
   };
-  const removeWaiting = async (id: number, reason: string) => {
-    try { await request('/ppm/waiting/' + id + '/remove', 'POST', { reason }); setWaiting((w) => w.filter((x) => x.id !== id)); } catch (e) { setMessage((e as Error).message); }
+  // Not playing (bought in, or chips on hold): the cage gets a cash-out request; the player leaves the list once the cage pays. undo: back to waiting.
+  const notPlaying = async (id: number, undo = false) => {
+    if (sessionStorage.getItem('ppm-role') === 'senior') { setMessage('唯讀帳號 Read only (Senior Dealer)'); return; }
+    try { await request('/ppm/waiting/' + id + '/cash-out', 'POST', undo ? { cancel: true } : {}); setWaiting((w) => w.map((x) => x.id === id ? { ...x, cashout_at: undo ? null : Math.floor(Date.now() / 1000) } : x)); }
+    catch (e) { setMessage((e as Error).message); window.alert((e as Error).message); }
   };
   const login = async (username: string, password: string) => {
     setBusy(true);
@@ -122,7 +125,7 @@ export function useCloudTables(initial: () => TableState[]) {
     catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
   };
   const logout = async () => {try {await request('/logout','POST',{});}finally{sessionStorage.removeItem('ppm-session');sessionStorage.removeItem('ppm-user');sessionStorage.removeItem('ppm-role');setToken('');setReady(false);}};
-  return {tables,setTables,ready,busy,message,notice,login,logout,waiting,seatWaiting,removeWaiting,holdSeat,undoLeave};
+  return {tables,setTables,ready,busy,message,notice,login,logout,waiting,seatWaiting,notPlaying,holdSeat,undoLeave};
 }
 export function CloudLogin({cloud}:{cloud:ReturnType<typeof useCloudTables>}) {
   const [username,setUsername]=useState('');
@@ -130,7 +133,7 @@ export function CloudLogin({cloud}:{cloud:ReturnType<typeof useCloudTables>}) {
   return <main style={{maxWidth:420,margin:'60px auto',padding:24}}><h1>Everwin PPM</h1><p>Staff sign in</p><form style={{display:'grid',gap:10}} onSubmit={e=>{e.preventDefault();cloud.login(username,password);}}><label>Username <input aria-label="Username" autoComplete="username" autoCapitalize="off" spellCheck={false} maxLength={60} value={username} onChange={e=>setUsername(e.target.value)} required/></label><label>Password <input aria-label="Password" type="password" autoComplete="current-password" maxLength={200} value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={cloud.busy}>Sign in</button></form><p role="alert">{cloud.message}</p></main>;
 }
 
-export interface WaitingSeat { id: number; member_no: string; name: string; amount: number; created_at: number; created_by: string; nationality?: string | null; hold_amount?: number | null; }
+export interface WaitingSeat { id: number; member_no: string; name: string; amount: number; created_at: number; created_by: string; nationality?: string | null; hold_amount?: number | null; cashout_at?: number | null; }
 
 export interface MemberHit { member_no: string; name: string; nickname: string; nick_label?: string; nationality?: string; group_name: string | null; status: string; }
 // Member lookup for the seat input. Returns [] on any error so typing never breaks PPM.
