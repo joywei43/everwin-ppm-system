@@ -64,11 +64,12 @@ assert.ok(msg.includes('EV-000001')||msg.includes('Alice'),'lists who is still s
 const cashForm=()=>app.root.findAllByType('form').find(f=>f.props.className==='cash-dialog');
 await act(async()=>button('離桌（未經帳房）').props.onClick());assert.ok(cashForm(),'opens the cash-out dialog');
 await act(async()=>button('取消').props.onClick());assert.ok(!cashForm());assert.equal(tables[0].seats[0].status,'seated','cancel keeps the player seated');
+await act(async()=>{button('Cash Out Request').props.onClick();await flush()});assert.ok(tables[0].seats[0].cashoutAsked);
 await act(async()=>button('離桌（未經帳房）').props.onClick());
 const cashInput=()=>app.root.findAllByType('input').find(i=>i.props.className==='cash-input');
 await act(async()=>cashInput().props.onChange({target:{value:'4,000'}}));
 await act(async()=>{cashForm().props.onSubmit({preventDefault(){}});await flush()});
-assert.equal(tables[0].seats[0].status,'idle');assert.equal(tables[0].sessions[0].buyInAmount,2500);assert.equal(tables[0].sessions[0].cashOutAmount,4000);
+assert.equal(tables[0].seats[0].cashoutAsked,null,'the request goes with the player');assert.equal(tables[0].seats[0].status,'idle');assert.equal(tables[0].sessions[0].buyInAmount,2500);assert.equal(tables[0].sessions[0].cashOutAmount,4000);
 // Everyone gone: Reset works.
 global.document={createElement:()=>({click(){}}),body:{appendChild(){},removeChild(){}}};
 await act(async()=>{button('Reset 本桌（匯出後清除）').props.onClick();await flush()});assert.equal(tables[0].sessions.length,0,'reset after everyone left');

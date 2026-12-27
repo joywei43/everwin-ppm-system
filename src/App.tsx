@@ -645,6 +645,7 @@ const App: React.FC = () => {
     sessionStart: null,
     selectedForBatch: false,
     memberId: '',
+    cashoutAsked: null,
   });
 
   // Seat-up asks first when the typed name is not a member (typos like "NSH" for NASH).
@@ -1270,7 +1271,7 @@ const App: React.FC = () => {
                         </span>
                       </div>
                       {seat.status !== 'idle' && <SeatPhoto memberId={seat.memberId} rest={seat.status === 'rest'} />}
-                      <div className={`seat-status-tag ${seat.cashoutAsked ? 'status-asked' : statusClass}`}>{seat.cashoutAsked ? 'Cash Out Request' : statusLabel}</div>
+                      <div className={`seat-status-tag ${seat.cashoutAsked && seat.status !== 'idle' ? 'status-asked' : statusClass}`}>{seat.cashoutAsked && seat.status !== 'idle' ? 'Cash Out Request' : statusLabel}</div>
                     </div>
                     {seat.status !== 'idle' && <SeatWho memberId={seat.memberId} />}
                     <div className="seat-timer">{formatHMS(activeSeconds)}</div>
