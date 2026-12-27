@@ -687,6 +687,10 @@ html {
 .cage-seat-cell { height: 56px; border-radius: 12px; border: 1px solid #1e293b; background: #1e293b; color: #475569; font-weight: 700; font-size: 16px; cursor: not-allowed; }
 .cage-seat-cell.open { background: transparent; border: 1px dashed #64748b; color: #e5e7eb; cursor: pointer; }
 .cage-seat-cell.picked { background: #FAC775; color: #1a1405; border: 0; }
+/* Later / Not Playing / Seat: three buttons of the same size. */
+.cage-seat-actions { display: grid; grid-template-columns: repeat(3, 1fr); }
+.cage-seat-actions .seat-btn { height: 52px; padding: 4px 8px; font-size: 15px; line-height: 1.15; text-align: center; }
+.cage-wait-out { display: inline-flex; align-items: center; gap: 8px; color: #fca5a5; font-weight: 600; white-space: nowrap; }
 .cage-seat-err { color: #fecaca; }
 .cage-seat-foot { margin-top: 10px; font-size: 12px; color: var(--text-sub); }
 .link-btn { background: none; border: 0; color: #38bdf8; cursor: pointer; padding: 0; font-size: 12px; text-decoration: underline; }

@@ -348,7 +348,7 @@ const App: React.FC = () => {
   const [later, setLater] = useState<number[]>([]);
   const [seatFor, setSeatFor] = useState<number | null>(null);
   // Players with chips on hold never pop up: they come back when they want; seat them from the list.
-  const seatEntry = cloud.waiting.find((w) => w.id === seatFor) || (seatFor == null ? cloud.waiting.find((w) => !later.includes(w.id) && !w.hold_amount) : undefined);
+  const seatEntry = cloud.waiting.find((w) => w.id === seatFor && !w.cashout_at) || (seatFor == null ? cloud.waiting.find((w) => !later.includes(w.id) && !w.hold_amount && !w.cashout_at) : undefined);
   const withNames = (tbl: TableState): TableState => ({...tbl,seats:tbl.seats.map(seat=>seat.status === 'idle' ? {...seat,memberId:names[tbl.id+':'+seat.id] ?? seat.memberId}:seat)});
 
   useEffect(() => {
@@ -1086,7 +1086,7 @@ const App: React.FC = () => {
       {seatEntry && !cashOut && !nameCheck && <CageSeatDialog key={seatEntry.id} entry={seatEntry} tables={tables} preferTableId={currentTableId} lang={lang} busy={cloud.busy}
         onSeat={async (tableId, seatId) => { const e = await cloud.seatWaiting(seatEntry.id, tableId, seatId); if (!e) { setSeatFor(null); setCurrentTableId(tableId); } return e; }}
         onLater={() => { setLater((l) => [...l, seatEntry.id]); setSeatFor(null); }}
-        onRemove={() => { if (window.confirm(lang === 'zh' ? `把 ${seatEntry.name} 從等候入座名單移除？（客人沒有要玩）` : `Take ${seatEntry.name} off the list? (not playing)`)) { cloud.removeWaiting(seatEntry.id, 'not playing'); setSeatFor(null); } }} />}
+        onNotPlaying={() => { if (window.confirm(lang === 'zh' ? `${seatEntry.name} 不玩了，通知帳房出金 ${seatEntry.amount.toLocaleString('en-US')}？` : `${seatEntry.name} is not playing. Ask the cage to cash out ${seatEntry.amount.toLocaleString('en-US')}?`)) { cloud.notPlaying(seatEntry.id); setSeatFor(null); } }} />}
       {cashOut && <CashOutDialog seats={cashOut.seats} lang={lang} onCancel={() => setCashOut(null)} onConfirm={(r) => { const done = cashOut.onConfirm; setCashOut(null); done(r); }} />}
       <fieldset disabled={cloud.busy} style={{border:0,padding:0,margin:0}}>
       <div className="app-shell">
@@ -1150,11 +1150,13 @@ const App: React.FC = () => {
             <TableMap tables={tables} currentId={currentTableId} onPick={setCurrentTableId} />
             {cloud.waiting.length > 0 && (
               <div className="cage-wait">
-                <div className="cage-wait-title">{lang === 'zh' ? `等候入座（帳房已買入）· ${cloud.waiting.length}` : `Waiting for a seat (bought in at the cage) · ${cloud.waiting.length}`}</div>
+                <div className="cage-wait-title">{lang === 'zh' ? `等候入座（帳房已買入）· ${cloud.waiting.filter((w) => !w.cashout_at).length}` : `Waiting for a seat (bought in at the cage) · ${cloud.waiting.filter((w) => !w.cashout_at).length}`}</div>
                 {cloud.waiting.map((w) => (
                   <div className="cage-wait-row" key={w.id}>
                     <span><b>{w.name}</b> #{w.member_no} · {w.amount.toLocaleString('en-US')}{w.hold_amount ? <span className="hold-tag">🗄 HOLD</span> : null}</span>
-                    <button type="button" className="seat-btn btn-xs-green" onClick={() => { setLater((l) => l.filter((x) => x !== w.id)); setSeatFor(w.id); }}>{lang === 'zh' ? '入座' : 'Seat'}</button>
+                    {w.cashout_at
+                      ? <span className="cage-wait-out">{lang === 'zh' ? '等帳房出金' : 'Cash out at the cage'} <button type="button" className="seat-btn" onClick={() => cloud.notPlaying(w.id, true)}>{lang === 'zh' ? '復原' : 'Undo'}</button></span>
+                      : <button type="button" className="seat-btn btn-xs-green" onClick={() => { setLater((l) => l.filter((x) => x !== w.id)); setSeatFor(w.id); }}>{lang === 'zh' ? '入座' : 'Seat'}</button>}
                   </div>
                 ))}
               </div>

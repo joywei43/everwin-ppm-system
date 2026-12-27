@@ -3,9 +3,9 @@ import type { TableState } from './App';
 import { memberPhoto, WaitingSeat } from './cloud';
 
 // A player bought in at the cage: pick a running table and a free seat. Seat time starts when Seat is pressed.
-export default function CageSeatDialog({ entry, tables, preferTableId, lang, busy, onSeat, onLater, onRemove }: {
+export default function CageSeatDialog({ entry, tables, preferTableId, lang, busy, onSeat, onLater, onNotPlaying }: {
   entry: WaitingSeat; tables: TableState[]; preferTableId: number; lang: 'zh' | 'en'; busy: boolean;
-  onSeat: (tableId: number, seatId: number) => Promise<string | null>; onLater: () => void; onRemove: () => void;
+  onSeat: (tableId: number, seatId: number) => Promise<string | null>; onLater: () => void; onNotPlaying: () => void;
 }) {
   const zh = lang === 'zh';
   const running = tables.filter((t) => t.isRunning);
@@ -48,13 +48,14 @@ export default function CageSeatDialog({ entry, tables, preferTableId, lang, bus
           </div>
         </>)}
         {err && <p className="cage-seat-err" role="alert">{err}</p>}
-        <div className="cash-actions">
+        <div className="cash-actions cage-seat-actions">
           <button type="button" className="seat-btn" onClick={onLater}>{zh ? '稍後' : 'Later'}</button>
+          <button type="button" className="seat-btn btn-xs-red" disabled={busy} onClick={onNotPlaying}>{zh ? '不玩了・出金' : 'Not Playing'}</button>
           <button type="button" className="seat-btn btn-xs-green" disabled={busy || !table || seatId == null} onClick={go}>
             {table && seatId != null ? (zh ? `入座 ${table.name} · ${seatId} 號` : `Seat at ${table.name} · Seat ${seatId}`) : (zh ? '請選座位' : 'Pick a seat')}
           </button>
         </div>
-        <div className="cage-seat-foot">{zh ? '按下入座後開始計時。' : 'Seat time starts when you press Seat.'} {entry.hold_amount ? <span>{zh ? '不回桌請到帳房結算暫存。' : 'Going home? Settle the held chips at the cage.'}</span> : <button type="button" className="link-btn" onClick={onRemove}>{zh ? '客人沒有要玩（移除）' : 'Not playing (remove)'}</button>}</div>
+        <div className="cage-seat-foot">{zh ? '按下入座後開始計時。沒有要玩：帳房會收到通知並出金。' : 'Seat time starts when you press Seat. Not Playing sends the player to the cage for cash-out.'}</div>
       </div>
     </div>
   );
